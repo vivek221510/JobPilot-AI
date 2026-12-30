@@ -2,10 +2,21 @@ import "dotenv/config";
 import { GoogleGenAI } from "@google/genai";
 import { ApiError } from "../utils/ApiError.js";
 
+// Validate Gemini API key
+if (!process.env.GEMINI_API_KEY) {
+  throw new Error("GEMINI_API_KEY is missing from environment variables");
+}
+
+// Initialize Gemini
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
+// Validate arrays containing only strings
+const isStringArray = (arr) =>
+  Array.isArray(arr) && arr.every((item) => typeof item === "string");
+
+// Send prompt to Gemini
 const analyzeWithGemini = async (prompt) => {
   if (!prompt || typeof prompt !== "string") {
     throw new ApiError(400, "A valid prompt is required");
@@ -35,14 +46,13 @@ const analyzeWithGemini = async (prompt) => {
   }
 };
 
+// Analyze job description
 const analyzeJobDescription = async (jobDescription) => {
-  if (
-    !jobDescription ||
-    typeof jobDescription !== "string" ||
-    !jobDescription.trim()
-  ) {
+  if (typeof jobDescription !== "string" || !jobDescription.trim()) {
     throw new ApiError(400, "Job description is required");
   }
+
+  jobDescription = jobDescription.trim();
 
   const prompt = `
 You are an expert job description analyzer.
@@ -86,11 +96,11 @@ ${jobDescription}
     const analysis = JSON.parse(response);
 
     if (
-      !Array.isArray(analysis.requiredSkills) ||
+      !isStringArray(analysis.requiredSkills) ||
       typeof analysis.qualification !== "string" ||
       typeof analysis.experienceRequirement !== "string" ||
-      !Array.isArray(analysis.responsibilities) ||
-      !Array.isArray(analysis.otherRequirements)
+      !isStringArray(analysis.responsibilities) ||
+      !isStringArray(analysis.otherRequirements)
     ) {
       throw new Error("Invalid analysis structure");
     }
@@ -101,17 +111,24 @@ ${jobDescription}
   }
 };
 
+// Match resume against job description
 const matchResumeToJob = async (resumeText, jobDescription) => {
-  if (!resumeText || typeof resumeText !== "string" || !resumeText.trim()) {
+  // Validate inputs before using trim()
+  if (typeof resumeText !== "string" || !resumeText.trim()) {
     throw new ApiError(400, "Resume text is required");
   }
 
-  if (
-    !jobDescription ||
-    typeof jobDescription !== "string" ||
-    !jobDescription.trim()
-  ) {
+  if (typeof jobDescription !== "string" || !jobDescription.trim()) {
     throw new ApiError(400, "Job description is required");
+  }
+
+  // Normalize inputs
+  resumeText = resumeText.trim();
+  jobDescription = jobDescription.trim();
+
+  // Prevent excessively large resume input
+  if (resumeText.length > 50000) {
+    throw new ApiError(400, "Resume text exceeds the maximum allowed length");
   }
 
   const prompt = `
@@ -168,10 +185,10 @@ ${jobDescription}
       !Number.isInteger(result.matchScore) ||
       result.matchScore < 0 ||
       result.matchScore > 100 ||
-      !Array.isArray(result.matchedSkills) ||
-      !Array.isArray(result.missingSkills) ||
-      !Array.isArray(result.strengths) ||
-      !Array.isArray(result.improvementSuggestions)
+      !isStringArray(result.matchedSkills) ||
+      !isStringArray(result.missingSkills) ||
+      !isStringArray(result.strengths) ||
+      !isStringArray(result.improvementSuggestions)
     ) {
       throw new Error("Invalid resume matching response");
     }

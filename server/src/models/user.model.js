@@ -35,9 +35,18 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Retained temporarily to clean up old plaintext tokens
     refreshToken: {
       type: String,
       default: null,
+      select: false,
+    },
+
+    // Hashed refresh token
+    refreshTokenHash: {
+      type: String,
+      default: null,
+      select: false,
     },
   },
   {

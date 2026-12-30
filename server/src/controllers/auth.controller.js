@@ -4,11 +4,16 @@ import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { createHash } from "crypto";
 
 import {
   generateAccessToken,
   generateRefreshToken,
 } from "../utils/generateToken.js";
+
+function hashRefreshToken(token) {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 const registerUser = asyncHandler(async (req, res) => {
   const { username, email, password, fullName } = req.body;
@@ -63,11 +68,17 @@ const loginUser = asyncHandler(async (req, res) => {
   const accessToken = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id);
 
-  user.refreshToken = refreshToken;
-
-  await user.save({
-    validateBeforeSave: false,
-  });
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        refreshTokenHash: hashRefreshToken(refreshToken),
+      },
+      $unset: {
+        refreshToken: "",
+      },
+    },
+  );
 
   const loggedInUser = await User.findById(user._id).select(
     "-password -refreshToken",
@@ -113,13 +124,15 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       process.env.REFRESH_TOKEN_SECRET,
     );
 
-    const user = await User.findById(decodedToken.userId);
+    const user = await User.findById(decodedToken.userId).select(
+      "+refreshTokenHash",
+    );
 
     if (!user) {
       throw new ApiError(401, "Invalid refresh token");
     }
 
-    if (user.refreshToken !== incomingRefreshToken) {
+    if (user.refreshTokenHash !== hashRefreshToken(incomingRefreshToken)) {
       throw new ApiError(401, "Refresh token is invalid or expired");
     }
 
@@ -149,6 +162,7 @@ const logoutUser = asyncHandler(async (req, res) => {
     {
       $unset: {
         refreshToken: 1,
+        refreshTokenHash: 1,
       },
     },
     {

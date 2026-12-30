@@ -1,5 +1,6 @@
 import { Router } from "express";
 
+import { authLimiter } from "../middlewares/rateLimit.middleware.js";
 import {
   registerUser,
   loginUser,
@@ -12,8 +13,8 @@ import { verifyJWT } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
+router.post("/register", authLimiter, registerUser);
+router.post("/login", authLimiter, loginUser);
 router.post("/refresh", refreshAccessToken);
 router.post("/logout", verifyJWT, logoutUser);
 

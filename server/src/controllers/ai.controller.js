@@ -1,28 +1,29 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import { analyzeJobDescription } from "../services/ai.service.js";
+import {
+  analyzeJobDescription,
+  matchResumeToJob,
+} from "../services/ai.service.js";
 import { Resume } from "../models/resume.model.js";
-import { matchResumeToJob } from "../services/ai.service.js";
+
 import { JobAnalysis } from "../models/jobAnalysis.model.js";
 import mongoose from "mongoose";
 
 const analyzeJob = asyncHandler(async (req, res) => {
   const { jobDescription } = req.body;
 
-  if (
-    !jobDescription ||
-    typeof jobDescription !== "string" ||
-    !jobDescription.trim()
-  ) {
+  if (typeof jobDescription !== "string" || !jobDescription.trim()) {
     throw new ApiError(400, "Job description is required");
   }
 
-  if (jobDescription.length > 20000) {
+  const cleanedJobDescription = jobDescription.trim();
+
+  if (cleanedJobDescription.length > 20000) {
     throw new ApiError(400, "Job description cannot exceed 20000 characters");
   }
 
-  const analysis = await analyzeJobDescription(jobDescription);
+  const analysis = await analyzeJobDescription(cleanedJobDescription);
 
   return res
     .status(200)
@@ -113,6 +114,9 @@ const getAnalysisHistory = asyncHandler(async (req, res) => {
     JobAnalysis.find({
       user: req.user._id,
     })
+      .select(
+        "_id resume jobDescription matchScore matchedSkills missingSkills strengths improvementSuggestions createdAt",
+      )
       .populate("resume", "title fileName version")
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -165,4 +169,31 @@ const getAnalysisById = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, analysis, "AI analysis fetched successfully"));
 });
 
-export { analyzeJob, matchResume, getAnalysisHistory, getAnalysisById };
+const deleteAnalysis = asyncHandler(async (req, res) => {
+  const { analysisId } = req.params;
+
+  if (!mongoose.isValidObjectId(analysisId)) {
+    throw new ApiError(400, "Invalid analysis ID");
+  }
+
+  const deletedAnalysis = await JobAnalysis.findOneAndDelete({
+    _id: analysisId,
+    user: req.user._id,
+  });
+
+  if (!deletedAnalysis) {
+    throw new ApiError(404, "Analysis not found");
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Analysis deleted successfully"));
+});
+
+export {
+  analyzeJob,
+  matchResume,
+  getAnalysisHistory,
+  getAnalysisById,
+  deleteAnalysis,
+};

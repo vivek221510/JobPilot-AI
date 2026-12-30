@@ -4,7 +4,10 @@ import { ApiError } from "../utils/ApiError.js";
 const storage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
-  if (file.mimetype !== "application/pdf") {
+  const isPdfMimeType = file.mimetype === "application/pdf";
+  const isPdfExtension = file.originalname.toLowerCase().endsWith(".pdf");
+
+  if (!isPdfMimeType || !isPdfExtension) {
     return cb(new ApiError(400, "Only PDF files are allowed"));
   }
 

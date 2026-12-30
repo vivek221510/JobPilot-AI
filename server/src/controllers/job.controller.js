@@ -205,4 +205,53 @@ const deleteJob = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "Job deleted successfully"));
 });
 
-export { createJob, getJobs, getJobById, updateJob, deleteJob };
+const getJobStats = asyncHandler(async (req, res) => {
+  const statusCounts = await Job.aggregate([
+    {
+      $match: {
+        user: req.user._id,
+      },
+    },
+    {
+      $group: {
+        _id: "$status",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const byStatus = {
+    Saved: 0,
+    Applied: 0,
+    OA: 0,
+    Interview: 0,
+    HR: 0,
+    Offer: 0,
+    Rejected: 0,
+  };
+
+  statusCounts.forEach((item) => {
+    byStatus[item._id] = item.count;
+  });
+
+  const totalJobs = Object.values(byStatus).reduce(
+    (total, count) => total + count,
+    0,
+  );
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        totalJobs,
+        byStatus,
+        interviews: byStatus.Interview + byStatus.HR,
+        offers: byStatus.Offer,
+        rejections: byStatus.Rejected,
+      },
+      "Job statistics fetched successfully",
+    ),
+  );
+});
+
+export { createJob, getJobs, getJobById, updateJob, deleteJob, getJobStats };

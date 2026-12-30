@@ -9,40 +9,6 @@ function Resumes() {
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState("");
 
-  async function handleUpload() {
-    if (!selectedFile) {
-      return;
-    }
-
-    const formData = new FormData();
-
-    formData.append("resume", selectedFile);
-    formData.append("title", title);
-
-    try {
-      setUploading(true);
-      setError("");
-
-      const token = localStorage.getItem("accessToken");
-
-      await api.post("/resumes/upload", formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      setSelectedFile(null);
-      setTitle("");
-
-      // Refresh the resume list after uploading.
-      await fetchResumes();
-    } catch (err) {
-      setError(err.response?.data?.message || "Resume upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  }
-
   async function fetchResumes() {
     try {
       setError("");
@@ -62,22 +28,72 @@ function Resumes() {
       setLoading(false);
     }
   }
+
+  async function handleUpload() {
+    if (!selectedFile || !title.trim()) {
+      setError("Please enter a resume title and select a PDF file.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("resume", selectedFile);
+    formData.append("title", title.trim());
+
+    try {
+      setUploading(true);
+      setError("");
+
+      const token = localStorage.getItem("accessToken");
+
+      await api.post("/resumes/upload", formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setSelectedFile(null);
+      setTitle("");
+
+      await fetchResumes();
+    } catch (err) {
+      setError(err.response?.data?.message || "Resume upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleSetDefault(resumeId) {
     try {
       setError("");
-      const token = localStorage.getItem("accessToken");
-      await api.patch(
-        `/resumes/${resumeId}/default`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
+
+      await api.patch(`/resumes/${resumeId}/default`, {});
+
       await fetchResumes();
-    } catch (error) {
-      error.response?.data?.message || "Failed to update default resume.";
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Failed to update default resume.",
+      );
+    }
+  }
+
+  async function handleViewResume(resumeId) {
+    const newWindow = window.open("about:blank", "_blank");
+
+    if (!newWindow) {
+      setError("Please allow pop-ups to view your resume.");
+      return;
+    }
+
+    newWindow.opener = null;
+
+    try {
+      const response = await api.get(`/resumes/${resumeId}/view-url`);
+
+      newWindow.location.href = response.data.data.fileUrl;
+    } catch (err) {
+      newWindow.close();
+
+      setError(err.response?.data?.message || "Unable to open resume.");
     }
   }
 
@@ -85,10 +101,14 @@ function Resumes() {
     const confirmed = window.confirm(
       "Are you sure you want to delete this resume?",
     );
+
     if (!confirmed) return;
+
     try {
       setError("");
+
       await api.delete(`/resumes/${resumeId}`);
+
       await fetchResumes();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete resume.");
@@ -99,88 +119,205 @@ function Resumes() {
     fetchResumes();
   }, []);
 
-  if (loading) {
-    return <p>Loading your resumes...</p>;
-  }
-
   return (
-    <div className="resumes-page">
-      <h1>My Resumes</h1>
+    <div className="dashboard-layout resumes-workspace">
+      {/* Sidebar */}
 
-      <p className="dashboard-subtitle">Manage your resumes in one place.</p>
+      <aside className="sidebar">
+        <a href="/dashboard" className="dashboard-brand">
+          JobPilot AI
+        </a>
 
-      {error && <p className="form-error">{error}</p>}
+        <nav className="sidebar-nav">
+          <a href="/dashboard" className="nav-item">
+            Dashboard
+          </a>
 
-      <div className="resume-upload">
-        <h2>Upload a new resume</h2>
-        <input
-          type="text"
-          placeholder="Enter resume title (e.g., Software Engineer Resume)"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <input
-          type="file"
-          accept=".pdf,application/pdf"
-          onChange={(event) => {
-            setSelectedFile(event.target.files[0] || null);
-          }}
-        />
+          <a href="/resumes" className="nav-item active">
+            My Resumes
+          </a>
 
-        {selectedFile && <p>Selected file: {selectedFile.name}</p>}
+          <a href="/ai-analysis" className="nav-item">
+            AI Career Analysis
+          </a>
 
-        <button
-          type="button"
-          disabled={!selectedFile || uploading}
-          onClick={handleUpload}
-        >
-          {uploading ? "Uploading..." : "Upload Resume"}
-        </button>
-      </div>
+          <a href="/analysis-history" className="nav-item">
+            Analysis History
+          </a>
+        </nav>
 
-      {resumes.length === 0 ? (
-        <div className="empty-resumes">
-          <h2>No resumes yet</h2>
-          <p>
-            Upload your first resume to get started with AI-powered job
-            matching.
-          </p>
-        </div>
-      ) : (
-        <div className="resume-list">
-          {resumes.map((resume) => (
-            <div className="resume-card" key={resume._id}>
-              <div>
-                <h3>{resume.title || resume.fileName}</h3>
+        <div className="sidebar-bottom">Your career workspace</div>
+      </aside>
 
-                <p>{resume.fileName}</p>
+      {/* Main Workspace */}
 
-                {resume.isDefault && (
-                  <span className="default-badge">Default Resume</span>
-                )}
-              </div>
+      <main className="dashboard-main resumes-main">
+        {/* Page Header */}
 
-              <a
-                href={resume.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View Resume ↗
-              </a>
-              <button
-                type="button"
-                disabled={resume.isDefault}
-                onClick={() => handleSetDefault(resume._id)}
-              >
-                {resume.isDefault ? "Current Default" : "Set as Default"}
-              </button>
-              <button type="button" onClick={() => handleDelete(resume._id)}>
-                Delete
-              </button>
+        <header className="resume-page-header">
+          <div>
+            <p className="resume-eyebrow">DOCUMENT WORKSPACE</p>
+
+            <h1>My Resume Library</h1>
+
+            <p>Your professional documents, organized in one place.</p>
+          </div>
+
+          <div className="resume-count">
+            <span>{resumes.length}</span>
+            <small>RESUMES</small>
+          </div>
+        </header>
+
+        {error && <div className="resume-error">{error}</div>}
+
+        {/* Upload Workspace */}
+
+        <section className="resume-upload-workspace">
+          <div className="upload-heading">
+            <div>
+              <span className="upload-eyebrow">ADD DOCUMENT</span>
+              <h2>Upload a new resume</h2>
+              <p>
+                Keep your professional documents ready for your next
+                opportunity.
+              </p>
             </div>
-          ))}
-        </div>
-      )}
+
+            <div className="upload-icon">PDF</div>
+          </div>
+
+          <div className="upload-fields">
+            <div className="resume-field">
+              <label htmlFor="resume-title">Resume title</label>
+
+              <input
+                id="resume-title"
+                type="text"
+                placeholder="e.g. Software Engineer Resume"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
+
+            <div className="resume-file-area">
+              <label htmlFor="resume-file">
+                <span className="file-upload-icon">↑</span>
+
+                <strong>
+                  {selectedFile ? selectedFile.name : "Choose your PDF resume"}
+                </strong>
+
+                <small>
+                  {selectedFile
+                    ? "File selected successfully"
+                    : "PDF files only"}
+                </small>
+              </label>
+
+              <input
+                id="resume-file"
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={(event) => {
+                  setSelectedFile(event.target.files[0] || null);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="upload-footer">
+            <span>Supported format: PDF</span>
+
+            <button
+              type="button"
+              disabled={!selectedFile || !title.trim() || uploading}
+              onClick={handleUpload}
+            >
+              {uploading ? "Uploading..." : "Upload Resume →"}
+            </button>
+          </div>
+        </section>
+
+        {/* Resume Library */}
+
+        <section className="resume-library">
+          <div className="library-heading">
+            <div>
+              <p className="resume-eyebrow">YOUR DOCUMENTS</p>
+              <h2>Saved Resumes</h2>
+            </div>
+
+            <span>{resumes.length} documents</span>
+          </div>
+
+          {loading ? (
+            <div className="resume-empty-state">
+              <p>Loading your resume library...</p>
+            </div>
+          ) : resumes.length === 0 ? (
+            <div className="resume-empty-state">
+              <div className="empty-document-icon">PDF</div>
+
+              <h3>Your library is empty</h3>
+
+              <p>
+                Upload your first resume to start using AI-powered job matching.
+              </p>
+            </div>
+          ) : (
+            <div className="resume-library-list">
+              {resumes.map((resume) => (
+                <article
+                  className={`resume-list-item ${
+                    resume.isDefault ? "primary-resume" : ""
+                  }`}
+                  key={resume._id}
+                >
+                  <div className="resume-list-icon">PDF</div>
+
+                  <div className="resume-list-info">
+                    <h3>{resume.title || resume.fileName}</h3>
+                    <p>{resume.fileName}</p>
+
+                    {resume.isDefault && (
+                      <span className="primary-badge">★ Primary Resume</span>
+                    )}
+                  </div>
+
+                  <div className="resume-list-actions">
+                    <button
+                      type="button"
+                      className="document-view-button"
+                      onClick={() => handleViewResume(resume._id)}
+                    >
+                      View ↗
+                    </button>
+
+                    {!resume.isDefault && (
+                      <button
+                        type="button"
+                        className="document-default-button"
+                        onClick={() => handleSetDefault(resume._id)}
+                      >
+                        Set as Primary
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="document-delete-button"
+                      onClick={() => handleDelete(resume._id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

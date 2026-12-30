@@ -42,7 +42,7 @@ function Register() {
   }
 
   return (
-    <div className="auth-page">
+    <div className="auth-page register-page">
       <div className="auth-card">
         <Link to="/" className="auth-brand">
           JobPilot AI

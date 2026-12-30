@@ -12,6 +12,7 @@ const uploadToCloudinary = async (fileBuffer) => {
         folder: "jobpilot/resumes",
         resource_type: "raw",
         format: "pdf",
+        type: "authenticated",
       },
       (error, result) => {
         if (error) {

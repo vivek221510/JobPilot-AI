@@ -6,6 +6,7 @@ import {
   setDefaultResume,
   deleteResume,
   uploadResume,
+  getResumeViewUrl,
 } from "../controllers/resume.controller.js";
 
 import { upload } from "../middlewares/multer.middleware.js";
@@ -21,6 +22,8 @@ router.post("/upload", upload.single("resume"), uploadResume);
 router.route("/").get(getResumes);
 
 router.get("/:resumeId", getResumeById);
+
+router.get("/:resumeId/view-url", getResumeViewUrl);
 
 router.patch("/:resumeId/default", setDefaultResume);
 

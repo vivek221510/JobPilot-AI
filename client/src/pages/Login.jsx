@@ -43,7 +43,7 @@ function Login() {
   }
 
   return (
-    <div className="auth-page">
+    <div className="auth-page login-page">
       <div className="auth-card">
         <Link to="/" className="auth-brand">
           JobPilot AI

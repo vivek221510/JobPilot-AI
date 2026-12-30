@@ -12,6 +12,7 @@ const resumeSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 100,
     },
 
     fileUrl: {
@@ -22,6 +23,7 @@ const resumeSchema = new mongoose.Schema(
 
     publicId: {
       type: String,
+      required: true,
       trim: true,
     },
 
@@ -43,6 +45,11 @@ const resumeSchema = new mongoose.Schema(
     isDefault: {
       type: Boolean,
       default: false,
+    },
+    deliveryType: {
+      type: String,
+      enum: ["upload", "private", "authenticated"],
+      default: "authenticated",
     },
   },
   {
